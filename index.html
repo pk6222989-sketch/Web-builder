@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Website Builder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* CRITICAL FIX 3: Mobile View constraints */
+        body { 
+            min-height: 100dvh; 
+            display: flex; 
+            flex-direction: column; 
+            overflow: hidden; 
+            background-color: #111827; /* tailwind gray-900 */
+            color: white;
+        }
+
+        /* Loading spinner */
+        .loader {
+            border: 2px solid #374151;
+            border-top: 2px solid #3b82f6;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #374151; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #4b5563; }
+    </style>
+</head>
+<body>
+
+    <div class="flex flex-1 overflow-hidden w-full h-full">
+        
+        <aside class="w-64 bg-gray-900 border-r border-gray-800 flex flex-col flex-shrink-0 hidden md:flex" id="sidebar">
+            <div class="p-4 border-b border-gray-800">
+                <button onclick="createNewProject()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded transition flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    New Project
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-2 space-y-1" id="projectList">
+                </div>
+
+            <div class="p-4 border-t border-gray-800">
+                <button onclick="toggleSettingsModal(true)" class="w-full text-gray-400 hover:text-white flex items-center gap-2 p-2 rounded hover:bg-gray-800 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    Settings
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col bg-gray-950 overflow-hidden relative">
+            
+            <header class="h-14 bg-gray-900 border-b border-gray-800 flex items-center justify-between px-4 flex-shrink-0">
+                <div class="flex items-center gap-3">
+                    <button class="md:hidden text-gray-400 hover:text-white" onclick="document.getElementById('sidebar').classList.toggle('hidden')">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                    </button>
+                    <div class="flex gap-1.5">
+                        <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                        <div class="w-3 h-3 rounded-full bg-yellow-500"></div>
+                        <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                    </div>
+                </div>
+
+                <div class="flex bg-gray-800 rounded p-1">
+                    <button id="btnPreview" onclick="setView('preview')" class="px-3 py-1 text-sm rounded bg-gray-600 text-white shadow">Preview</button>
+                    <button id="btnCode" onclick="setView('code')" class="px-3 py-1 text-sm rounded text-gray-400 hover:text-white transition">Code</button>
+                </div>
+
+                <button onclick="downloadCode()" class="text-gray-400 hover:text-white p-1 rounded transition" title="Download index.html">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                </button>
+            </header>
+
+            <div class="flex-1 relative overflow-hidden bg-white" id="viewContainer">
+                <iframe id="previewFrame" class="w-full h-full border-0 absolute inset-0 bg-white"></iframe>
+                <textarea id="codeEditor" class="w-full h-full absolute inset-0 bg-gray-950 text-green-400 font-mono p-4 resize-none focus:outline-none hidden" spellcheck="false" oninput="updateCurrentProjectCode()"></textarea>
+            </div>
+
+            <footer class="bg-gray-900 border-t border-gray-800 p-4 flex-shrink-0">
+                <div class="max-w-4xl mx-auto flex gap-2">
+                    <textarea id="promptInput" rows="1" class="flex-1 bg-gray-800 border border-gray-700 text-white rounded-lg p-3 focus:outline-none focus:border-blue-500 resize-none overflow-hidden" placeholder="Describe the website you want to build..." oninput="this.style.height = ''; this.style.height = this.scrollHeight + 'px'" onkeydown="handleEnter(event)"></textarea>
+                    <button id="sendBtn" onclick="generateWebsite()" class="bg-blue-600 hover:bg-blue-700 text-white px-5 rounded-lg font-medium transition flex items-center justify-center min-w-[80px]">
+                        Send
+                    </button>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <div id="settingsModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <div class="bg-gray-900 border border-gray-700 rounded-xl w-full max-w-md p-6 shadow-2xl">
+            <h2 class="text-xl font-bold mb-4">Settings</h2>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-400 mb-1">API URL</label>
+                    <input type="text" id="settingApiUrl" class="w-full bg-gray-800 border border-gray-700 rounded p-2 text-white focus:border-blue-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-400 mb-1">API Key</label>
+                    <input type="password" id="settingApiKey" class="w-full bg-gray-800 border border-gray-700 rounded p-2 text-white focus:border-blue-500 focus:outline-none" placeholder="sk-or-v1-...">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-400 mb-1">Model ID</label>
+                    <input type="text" id="settingModelId" class="w-full bg-gray-800 border border-gray-700 rounded p-2 text-white focus:border-blue-500 focus:outline-none">
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-3">
+                <button onclick="toggleSettingsModal(false)" class="px-4 py-2 rounded text-gray-400 hover:text-white">Cancel</button>
+                <button onclick="saveSettings()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded text-white font-medium">Save Configuration</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONSTANTS & SYSTEM LOGIC ---
+        const SYSTEM_PROMPT = "You are a web developer. Output ONLY raw HTML code containing inline CSS and JS. Do not use markdown blocks like ```html. Output nothing but the final deployable code.";
+        
+        // Defaults adhering to requirements
+        const DEFAULT_SETTINGS = {
+            apiUrl: "[https://openrouter.ai/api/v1/chat/completions](https://openrouter.ai/api/v1/chat/completions)",
+            apiKey: "",
+            modelId: "deepseek/deepseek-r1:free"
+        };
+
+        // State
+        let settings = { ...DEFAULT_SETTINGS };
+        let projects = [];
+        let currentProjectId = null;
+        let isGenerating = false;
+
+        // --- INITIALIZATION ---
+        window.onload = () => {
+            loadState();
+            if (projects.length === 0) createNewProject();
+            renderProjectList();
+            loadProject(currentProjectId);
+        };
+
+        // --- STATE MANAGEMENT ---
+        function loadState() {
+            const savedSettings = localStorage.getItem('aiBuilder_settings');
+            if (savedSettings) settings = { ...settings, ...JSON.parse(savedSettings) };
+            
+            const savedProjects = localStorage.getItem('aiBuilder_projects');
+            if (savedProjects) projects = JSON.parse(savedProjects);
+            
+            const savedCurrent = localStorage.getItem('aiBuilder_currentId');
+            if (savedCurrent) currentProjectId = savedCurrent;
+        }
+
+        function saveState() {
+            localStorage.setItem('aiBuilder_settings', JSON.stringify(settings));
+            localStorage.setItem('aiBuilder_projects', JSON.stringify(projects));
+            localStorage.setItem('aiBuilder_currentId', currentProjectId);
+        }
+
+        function createNewProject() {
+            const newId = Date.now().toString();
+            const proj = {
+                id: newId,
+                name: `Project ${projects.length + 1}`,
+                code: `<!DOCTYPE html>\n<html>\n<head>\n  <title>New Website</title>\n  <script src="https://cdn.tailwindcss.com"><\/script>\n</head>\n<body class="bg-gray-100 flex items-center justify-center h-screen">\n  <h1 class="text-3xl font-bold text-gray-800">Hello World</h1>\n</body>\n</html>`,
+                messages: [{ role: "system", content: SYSTEM_PROMPT }]
+            };
+            projects.unshift(proj);
+            currentProjectId = newId;
+            saveState();
+            renderProjectList();
+            loadProject(newId);
+        }
+
+        function loadProject(id) {
+            currentProjectId = id;
+            saveState();
+            renderProjectList();
+            
+            const proj = projects.find(p => p.id === id);
+            if (proj) {
+                document.getElementById('codeCode').value = proj.code; // hidden binding
+                updateViews(proj.code);
+            }
+            if(window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('hidden');
+            }
+        }
+
+        // --- UI UPDATES ---
+        function renderProjectList() {
+            const list = document.getElementById('projectList');
+            list.innerHTML = projects.map(p => `
+                <button onclick="loadProject('${p.id}')" class="w-full text-left p-2 rounded truncate transition ${p.id === currentProjectId ? 'bg-blue-600/20 text-blue-400' : 'text-gray-400 hover:bg-gray-800 hover:text-white'}">
+                    ${p.name}
+                </button>
+            `).join('');
+        }
+
+        function setView(mode) {
+            const btnPreview = document.getElementById('btnPreview');
+            const btnCode = document.getElementById('btnCode');
+            const previewFrame = document.getElementById('previewFrame');
+            const codeEditor = document.getElementById('codeEditor');
+
+            if (mode === 'preview') {
+                btnPreview.classList.replace('text-gray-400', 'text-white');
+                btnPreview.classList.replace('hover:text-white', 'shadow');
+                btnPreview.classList.add('bg-gray-600');
+                
+                btnCode.classList.remove('bg-gray-600', 'text-white', 'shadow');
+                btnCode.classList.add('text-gray-400', 'hover:text-white');
+                
+                previewFrame.classList.remove('hidden');
+                codeEditor.classList.add('hidden');
+            } else {
+                btnCode.classList.replace('text-gray-400', 'text-white');
+                btnCode.classList.replace('hover:text-white', 'shadow');
+                btnCode.classList.add('bg-gray-600');
+                
+                btnPreview.classList.remove('bg-gray-600', 'text-white', 'shadow');
+                btnPreview.classList.add('text-gray-400', 'hover:text-white');
+                
+                codeEditor.classList.remove('hidden');
+                previewFrame.classList.add('hidden');
+            }
+        }
+
+        function updateViews(code) {
+            const codeEditor = document.getElementById('codeEditor');
+            const previewFrame = document.getElementById('previewFrame');
+            
+            codeEditor.value = code;
+            
+            // Safe iframe injection
+            const blob = new Blob([code], { type: 'text/html' });
+            previewFrame.src = URL.createObjectURL(blob);
+        }
+
+        function updateCurrentProjectCode() {
+            const proj = projects.find(p => p.id === currentProjectId);
+            if (proj) {
+                proj.code = document.getElementById('codeEditor').value;
+                saveState();
+                updateViews(proj.code);
+            }
+        }
+
+        // --- SETTINGS MODAL ---
+        function toggleSettingsModal(show) {
+            const modal = document.getElementById('settingsModal');
+            if (show) {
+                document.getElementById('settingApiUrl').value = settings.apiUrl;
+                document.getElementById('settingApiKey').value = settings.apiKey;
+                document.getElementById('settingModelId').value = settings.modelId;
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function saveSettings() {
+            settings.apiUrl = document.getElementById('settingApiUrl').value.trim() || DEFAULT_SETTINGS.apiUrl;
+            settings.apiKey = document.getElementById('settingApiKey').value.trim();
+            settings.modelId = document.getElementById('settingModelId').value.trim() || DEFAULT_SETTINGS.modelId;
+            saveState();
+            toggleSettingsModal(false);
+        }
+
+        // --- GENERATION LOGIC ---
+        function handleEnter(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                generateWebsite();
+            }
+        }
+
+        async function generateWebsite() {
+            if (isGenerating) return;
+            const input = document.getElementById('promptInput');
+            const prompt = input.value.trim();
+            if (!prompt) return;
+
+            if (!settings.apiKey) {
+                alert("Please add your API Key in Settings first.");
+                toggleSettingsModal(true);
+                return;
+            }
+
+            const proj = projects.find(p => p.id === currentProjectId);
+            if (!proj) return;
+
+            // Update UI
+            isGenerating = true;
+            input.value = '';
+            input.style.height = '';
+            const sendBtn = document.getElementById('sendBtn');
+            sendBtn.innerHTML = '<span class="loader"></span>';
+            sendBtn.disabled = true;
+
+            proj.messages.push({ role: "user", content: prompt });
+
+            try {
+                const response = await fetch(settings.apiUrl, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${settings.apiKey}`
+                    },
+                    body: JSON.stringify({
+                        model: settings.modelId,
+                        messages: proj.messages,
+                        temperature: 0.2
+                    })
+                });
+
+                // CRITICAL FIX 2: Anti-Crash JSON Logic
+                const text = await response.text();
+                if (!response.ok) {
+                    alert("API Error: " + text);
+                    throw new Error("API Request Failed");
+                }
+                
+                const data = JSON.parse(text);
+                
+                if (data.choices && data.choices[0] && data.choices[0].message) {
+                    let generatedHtml = data.choices[0].message.content;
+                    proj.messages.push({ role: "assistant", content: generatedHtml });
+                    
+                    // Cleanup markdown blocks if LLM disobeys prompt
+                    generatedHtml = generatedHtml.replace(/^```html\s*/i, '').replace(/```\s*$/i, '');
+                    
+                    proj.code = generatedHtml;
+                    saveState();
+                    updateViews(generatedHtml);
+                }
+
+            } catch (err) {
+                console.error(err);
+                // Remove failed message prompt from history so user can try again
+                proj.messages.pop(); 
+            } finally {
+                isGenerating = false;
+                sendBtn.innerHTML = 'Send';
+                sendBtn.disabled = false;
+            }
+        }
+
+        function downloadCode() {
+            const proj = projects.find(p => p.id === currentProjectId);
+            if (!proj) return;
+            const blob = new Blob([proj.code], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'index.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // Hidden element to store raw state reference securely outside main views
+        document.body.insertAdjacentHTML('beforeend', '<input type="hidden" id="codeCode" />');
+    </script>
+</body>
+</html>
